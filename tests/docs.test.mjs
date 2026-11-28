@@ -132,23 +132,23 @@ const errorCases = [
       "src/value.ts": "export const value = 1;\n",
     },
   },
-  {
-    name: "module overridden under NodeNext",
-    code: code("TS5110"),
-    preset: "nodejs",
-    compilerOptions: { module: "ESNext", noEmit: true },
-    files: { "src/index.ts": "export const value = 1;\n" },
-  },
-  ...[
-    { moduleResolution: "Bundler", expected: code("TS5109") },
-    { moduleResolution: "Bundler", expected: code("TS5095") },
-  ].map(({ expected, moduleResolution }) => ({
-    name: `moduleResolution overridden under NodeNext (${expected.ts7})`,
-    code: expected,
-    preset: "nodejs",
-    compilerOptions: { moduleResolution, noEmit: true },
-    files: { "src/index.ts": "export const value = 1;\n" },
-  })),
+  // README: these apply to both NodeNext presets.
+  ...["nodejs", "node-library"].flatMap((preset) => [
+    {
+      name: `module overridden under NodeNext in ${preset}`,
+      code: code("TS5110"),
+      preset,
+      compilerOptions: { module: "ESNext", noEmit: true },
+      files: { "src/index.ts": "export const value = 1;\n" },
+    },
+    ...[code("TS5109"), code("TS5095")].map((expected) => ({
+      name: `moduleResolution overridden under NodeNext in ${preset} (${expected.ts7})`,
+      code: expected,
+      preset,
+      compilerOptions: { moduleResolution: "Bundler", noEmit: true },
+      files: { "src/index.ts": "export const value = 1;\n" },
+    })),
+  ]),
   {
     name: "top-level await in CommonJS",
     code: code("TS1309"),

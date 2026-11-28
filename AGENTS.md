@@ -10,7 +10,7 @@ Public shared TypeScript presets for Node.js, libraries, React, and Next.js. The
 ## Repository map
 
 - `*.json` — published compiler presets; `base.json` owns shared defaults.
-- `tests/fixtures/` — compiler contract fixtures for every preset; `flags/` holds one failing fixture per strictness flag that `base.json` turns on, plus an accepted form of each.
+- `tests/fixtures/` — compiler contract fixtures for every preset; `flags/` holds one failing fixture, and an accepted form in `compliant.ts`, for each strictness flag `base.json` turns on besides `strict` (`strict` is checked by `--showConfig` and the TS5052 case); `react/invalid` and `nextjs/invalid` hold a `.tsx` file each preset must reject.
 - `tests/integration/` — real React/Vite and Next.js builds.
 - `scripts/test-utils.mjs` and `tests/configs.test.mjs` — package, compiler, and emit validation.
 - `tests/docs.test.mjs` — README and `llms.txt` contract: required sections in order, metadata, footer and ecosystem links, links, every README example and every documented diagnostic checked against the packed package.

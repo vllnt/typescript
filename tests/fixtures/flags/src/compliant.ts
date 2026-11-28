@@ -1,5 +1,9 @@
 // The accepted form of each pattern in the sibling fixtures. It must compile
 // with every flag on.
+
+// A side-effect import whose path resolves.
+import "../emit/declarations.js";
+
 export class Base {
   run(): string {
     return "base";
@@ -37,3 +41,8 @@ export interface Options {
 
 export const withUndefined: Options = { name: undefined };
 export const withoutKey: Options = {};
+
+export function firstLength(values: string[]): number {
+  const first = values[0];
+  return first === undefined ? 0 : first.length;
+}

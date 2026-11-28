@@ -52,7 +52,7 @@ The package exports these files. Extend one preset per project; every preset ext
 | `@vllnt/typescript/node-library.json` | npm packages that publish JavaScript and declarations       | [node-library.json](#node-libraryjson) |
 | `@vllnt/typescript/react.json`        | React applications built by a bundler such as Vite          | [react.json](#reactjson)               |
 | `@vllnt/typescript/nextjs.json`       | Next.js applications                                        | [nextjs.json](#nextjsjson)             |
-| `@vllnt/typescript/package.json`      | Reading the installed version                               | [Compatibility](#compatibility)        |
+| `@vllnt/typescript/package.json`      | Reading the installed version from `.version`               | [Compatibility](#compatibility)        |
 
 Each block below is the preset's own `compilerOptions`. Options you set after `extends` replace them; arrays such as `types` and `lib` are replaced, not merged.
 
@@ -285,6 +285,7 @@ The package runs no code and throws nothing. These are the compiler diagnostics 
 - Emitting presets do not enable `incremental`, so a clean build emits every file even when a `.tsbuildinfo` is left over. If you set `incremental: true`, delete the `.tsbuildinfo` with the output directory before a clean build.
 - `nextjs.json` keeps `incremental` because it sets `noEmit`. If you override `noEmit`, also set `incremental: false`.
 - The `next` plugin in `nextjs.json` is an editor language-service plugin. `tsc` ignores it, and TypeScript 7 `--showConfig` leaves it out.
+- No preset sets `noEmitOnError`, so the presets that emit (all but `nextjs.json`) still write output when `tsc` reports type errors. Set `noEmitOnError: true` to write nothing then.
 - `skipLibCheck: true` skips type errors inside `.d.ts` files, including those of dependencies.
 - `strict: false` alone fails with TS5052, because `exactOptionalPropertyTypes` needs `strictNullChecks`. Also set `exactOptionalPropertyTypes: false`.
 - TypeScript 7 removed `target: "ES5"`, `moduleResolution: "node"` and `"classic"`, `esModuleInterop: false`, `allowSyntheticDefaultImports: false` (TS5108), and `baseUrl`, `downlevelIteration` and `outFile` (TS5102). TypeScript 6 reports them as deprecated.
@@ -303,7 +304,7 @@ The package runs no code and throws nothing. These are the compiler diagnostics 
 | Vite integration       | 8.3.8                                                                            |
 | Repository development | Node.js 22.13+, pnpm 12.22.0                                                     |
 
-The integration rows are the tested versions, not requirements.
+The integration rows are the tested versions, not requirements. To print the installed version, run `node -p "require('@vllnt/typescript/package.json').version"`; paths missing from the API table, such as `@vllnt/typescript/README.md`, fail with `ERR_PACKAGE_PATH_NOT_EXPORTED`.
 
 ## Testing
 
@@ -313,7 +314,7 @@ pnpm check
 pnpm pack --dry-run
 ```
 
-The checks type-check the repository scripts and tests and compile every preset with TypeScript 6 and 7, prove that each inherited strictness flag is active, verify declaration emit, install and compile the packed package, check this README against the packed package, enforce full test-helper coverage, and build real React/Vite and Next.js fixtures.
+The checks type-check the repository scripts and tests and compile every preset with TypeScript 6 and 7, prove that each strictness flag `base.json` enables besides `strict` raises its diagnostic in every preset and, in `base.json`, is its only cause (`strict` itself is checked with `--showConfig` and the TS5052 case), verify declaration emit, install and compile the packed package, check this README against the packed package, enforce full test-helper coverage, and build real React/Vite and Next.js fixtures.
 
 ## Versioning
 
