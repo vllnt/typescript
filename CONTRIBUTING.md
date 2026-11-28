@@ -30,8 +30,8 @@ pnpm pack --dry-run
 Maintainers only. Every publish runs in `.github/workflows/publish.yml` with npm trusted
 publishing and provenance; nothing is published from a local machine.
 
-- Canary (`@canary`): every push to `main` that touches the package publishes one; it can
-  also be run manually on `main`.
+- Canary (`@canary`): every push to `main` publishes one; it can also be run manually on
+  `main`.
 - Stable (`@latest`): merge a PR that sets `package.json` `version` and adds a matching
   `## [X.Y.Z]` entry to `CHANGELOG.md`, then push the tag `vX.Y.Z` on that `main` commit
   (the squash-merge commit, not the PR head). The release job runs in the `npm`
