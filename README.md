@@ -314,7 +314,7 @@ pnpm check
 pnpm pack --dry-run
 ```
 
-The checks type-check the repository scripts and tests and compile every preset with TypeScript 6 and 7, prove that each flag `base.json` enables besides `strict` raises its diagnostic in every preset and is its only cause (`strict` itself is checked with `--showConfig` and the TS5052 case), verify declaration emit, install and compile the packed package, check this README against the packed package, enforce full test-helper coverage, and build real React/Vite and Next.js fixtures.
+The checks type-check the repository scripts and tests and compile every preset with TypeScript 6 and 7, prove that each strictness flag `base.json` enables besides `strict` raises its diagnostic in every preset and, in `base.json`, is its only cause (`strict` itself is checked with `--showConfig` and the TS5052 case), verify declaration emit, install and compile the packed package, check this README against the packed package, enforce full test-helper coverage, and build real React/Vite and Next.js fixtures.
 
 ## Versioning
 

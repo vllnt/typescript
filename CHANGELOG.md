@@ -8,14 +8,14 @@ Presets are unchanged from 3.0.0, and so are the peer `typescript` range (`>=6.0
 
 ### Added
 
-- The README is rewritten for people and coding agents, with When to use, Install, Quick start, an API table of every export with each preset's own `compilerOptions`, Common tasks, Errors and fixes (code, message, cause and fix), Limits and gotchas, Compatibility and Links.
-- `llms.txt` is rewritten: summary, when to use, install, compatibility, every preset and the `./package.json` export, the inherited strictness flags, relative links to the shipped `README.md` and `CHANGELOG.md`, and an Ecosystem block.
+- The README is rewritten for people and coding agents, with For coding agents, When to use, Install, Quick start, an API table of every export with each preset's own `compilerOptions`, Common tasks, Errors and fixes (code, message, cause and fix), Limits and gotchas, Compatibility, Related packages and Links. Links replaces the Documentation and support and Author sections.
+- `llms.txt` is rewritten: summary, for coding agents, when to use, install, compatibility, every preset and the `./package.json` export, the inherited strictness flags, related packages, relative links to the shipped `README.md` and `CHANGELOG.md`, and an Ecosystem block.
 - The README shows how to read the installed version (`require("@vllnt/typescript/package.json").version`), that paths outside the exports map fail with `ERR_PACKAGE_PATH_NOT_EXPORTED`, and that no preset sets `noEmitOnError`, so the presets that emit write output even when `tsc` reports type errors.
 
 ### Changed
 
 - `package.json`: `homepage` is https://oss.vllnt.com/packages/typescript, and `description` and `keywords` name what the package does and the stack.
-- Repository tooling only, no effect on the package: README, `llms.txt` and packed-package tests, tests for every preset and export, type-checking of the scripts and tests, a package-contents check, a Privacy Guard workflow, publish path filters for the docs, development and integration-fixture dependency upgrades, a `minimatch` override, removal of `@types/react-dom`, pnpm 12.22.0, and the release-age rule in the package test.
+- Repository tooling only (tests, CI, Privacy Guard, package-contents check, development and fixture dependency upgrades, pnpm 12.22.0), with no effect on the presets or the packed file list.
 
 ### Fixed
 
