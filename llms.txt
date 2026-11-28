@@ -45,6 +45,7 @@ Extend one preset per project; every preset extends `base.json`. Full option lis
 - `@vllnt/typescript/node-library.json`: publishable npm packages; as `nodejs.json` plus `declarationMap` (declaration maps)
 - `@vllnt/typescript/react.json`: bundled React applications; ESNext with Bundler resolution, ES2022, DOM libs, `jsx: "react-jsx"`, emits declarations and source maps; set `noEmit: true` when a bundler such as Vite emits
 - `@vllnt/typescript/nextjs.json`: Next.js applications; ESNext with Bundler resolution, ES2022, DOM libs, `jsx: "preserve"`, `noEmit`, `incremental`, `allowJs`, the `next` plugin
+- `@vllnt/typescript/package.json`: not a preset; read the installed version with `require("@vllnt/typescript/package.json").version`
 
 Consumers should list required ambient packages in `types` and set `rootDir` in emitting projects.
 Emitting presets do not enable `incremental`, so a clean build emits every output even when a `.tsbuildinfo` file is left over. Projects that set `incremental: true` should delete the `.tsbuildinfo` file with the output directory before a clean build.
