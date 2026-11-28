@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -38,6 +39,17 @@ const strictFlags = {
   noFallthroughCasesInSwitch: { code: "TS7029", file: "fallthrough.ts" },
   noImplicitOverride: { code: "TS4114", file: "override.ts" },
   noImplicitReturns: { code: "TS7030", file: "implicit-return.ts" },
+  noUncheckedIndexedAccess: { code: "TS18048", file: "unchecked-index.ts" },
+  noUncheckedSideEffectImports: {
+    code: "TS2882",
+    file: "side-effect-import.ts",
+  },
+};
+// Each JSX preset must reject its .tsx fixture in tests/fixtures/<preset>/invalid
+// with this diagnostic and no other.
+const presetFailures = {
+  nextjs: { code: "TS2375", file: "page.tsx" },
+  react: { code: "TS18048", file: "index.tsx" },
 };
 const flagFixtures = join(fixtures, "flags");
 const flagSources = join(flagFixtures, "src");
@@ -74,7 +86,7 @@ describe("public presets", () => {
   test("preserve the documented effective compiler options", () => {
     /** @type {Record<string, Record<string, unknown>>} */
     const expected = {
-      base: { noUncheckedIndexedAccess: true, strict: true, types: [] },
+      base: { strict: true, types: [] },
       nextjs: { jsx: "preserve", moduleResolution: "bundler", noEmit: true },
       "node-library": {
         declaration: true,
@@ -140,6 +152,20 @@ describe.each(compilers)("$label", (compiler) => {
     "%s reports the diagnostics of every stricter base flag and nothing else",
     (preset) => {
       expect(typeCheckFlagFixtures(compiler, preset)).toEqual(flagDiagnostics);
+    },
+  );
+
+  test.each(Object.entries(presetFailures))(
+    "%s rejects its invalid .tsx fixture",
+    (preset, { code, file }) => {
+      expect(
+        diagnosticsOf(compiler, [
+          "--project",
+          join(fixtures, preset, "invalid", "tsconfig.json"),
+          "--incremental",
+          "false",
+        ]),
+      ).toEqual([`${file} ${code}`]);
     },
   );
 
@@ -263,6 +289,24 @@ test("the package tarball has an exact public surface and resolves every preset"
       readFileSync(join(root, "pnpm-workspace.yaml"), "utf8"),
     );
 
+    // Paths in the exports map resolve, package.json included; others fail.
+    expect(resolveFrom(consumer, "@vllnt/typescript/package.json")).toBe(
+      realpathSync(
+        join(consumer, "node_modules", "@vllnt", "typescript", "package.json"),
+      ),
+    );
+    expect(() => resolveFrom(consumer, "@vllnt/typescript/README.md")).toThrow(
+      /ERR_PACKAGE_PATH_NOT_EXPORTED/,
+    );
+    // The README Compatibility command for the installed version.
+    expect(
+      run(
+        process.execPath,
+        ["-p", "require('@vllnt/typescript/package.json').version"],
+        { cwd: consumer },
+      ),
+    ).toBe(packageJson.version);
+
     for (const preset of presets) {
       const project = join(consumer, preset);
       mkdirSync(project);
@@ -294,6 +338,19 @@ test("command failures retain actionable diagnostics", () => {
 /** @param {string} output */
 function loadJsonFromOutput(output) {
   return JSON.parse(output);
+}
+
+// What `require.resolve(specifier)` returns in a Node.js process run in `directory`.
+/** @param {string} directory @param {string} specifier */
+function resolveFrom(directory, specifier) {
+  return run(
+    process.execPath,
+    [
+      "--eval",
+      `process.stdout.write(require.resolve(${JSON.stringify(specifier)}))`,
+    ],
+    { cwd: directory },
+  );
 }
 
 // Emits the compliant fixture and the declaration fixture with the node-library
@@ -333,8 +390,7 @@ function emitFlagFixtures(compiler, extraArguments = []) {
 }
 
 // Type-checks tests/fixtures/flags under a preset and returns the sorted
-// "<file> <code>" of every diagnostic. A failure with no diagnostic (a bad
-// config, a missing file) is rethrown so it cannot pass as "no errors".
+// "<file> <code>" of every diagnostic (see diagnosticsOf).
 /**
  * @param {Compiler} compiler
  * @param {string} preset
@@ -352,28 +408,33 @@ function typeCheckFlagFixtures(compiler, preset, extraArguments = []) {
         files: readdirSync(flagSources).map((name) => join(flagSources, name)),
       }),
     );
-    try {
-      runCompiler(compiler, [
-        "--project",
-        tsconfig,
-        "--pretty",
-        "false",
-        ...extraArguments,
-      ]);
-      return [];
-    } catch (error) {
-      if (!(error instanceof Error)) {
-        throw error;
-      }
-      const diagnostics = [
-        ...error.message.matchAll(/([^/\\]+)\(\d+,\d+\): error (TS\d+):/g),
-      ].map(([, file, code]) => `${file} ${code}`);
-      if (diagnostics.length === 0) {
-        throw error;
-      }
-      return diagnostics.sort();
-    }
+    return diagnosticsOf(compiler, ["--project", tsconfig, ...extraArguments]);
   } finally {
     rmSync(project, { force: true, recursive: true });
+  }
+}
+
+// Runs the compiler and returns the sorted "<file> <code>" of every
+// diagnostic. A failure with no diagnostic (a bad config, a missing file) is
+// rethrown so it cannot pass as "no errors".
+/**
+ * @param {Compiler} compiler
+ * @param {string[]} args
+ */
+function diagnosticsOf(compiler, args) {
+  try {
+    runCompiler(compiler, [...args, "--pretty", "false"]);
+    return [];
+  } catch (error) {
+    if (!(error instanceof Error)) {
+      throw error;
+    }
+    const diagnostics = [
+      ...error.message.matchAll(/([^/\\]+)\(\d+,\d+\): error (TS\d+):/g),
+    ].map(([, file, code]) => `${file} ${code}`);
+    if (diagnostics.length === 0) {
+      throw error;
+    }
+    return diagnostics.sort();
   }
 }
