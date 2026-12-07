@@ -9,11 +9,11 @@ minimumReleaseAgeExclude:
 allowBuilds:
   esbuild: false
 
-# Patched releases for transitives that cannot move on their own (eslint-plugin-boundaries@5 pins handlebars 4.7.8; eslint-plugin-functional@9 caps deepmerge-ts at ^7; @typescript-eslint/typescript-estree up to 8.72 uses minimatch ^10, and @convex-dev/eslint-plugin 4 and 5 pin @typescript-eslint/utils ~8.58, so neither can take estree 8.73, which uses minimatch ^11). The minimatch range is the advisory range (GHSA-g3hv-75wg-m249), so the minimatch 3 that eslint uses is untouched. 11.0.9 is the newest 11.x past the 7-day release age on 2026-11-27. Remove it when the lockfile has no minimatch below 11.0.1.
+# Patched releases for transitives that cannot move on their own (eslint-plugin-boundaries@5 pins handlebars 4.7.8; eslint-plugin-functional@9 caps deepmerge-ts at ^7; @typescript-eslint/typescript-estree up to 8.72 uses minimatch ^10, and @convex-dev/eslint-plugin 4 and 5 pin @typescript-eslint/utils ~8.58, so neither can take estree 8.73, which uses minimatch ^11). The minimatch range covers the advisory ranges (GHSA-g3hv-75wg-m249, GHSA-3924-r96c-gp9w), so the minimatch 3 that eslint uses is untouched. Remove it when the lockfile has no minimatch 7.x to 11.0.9.
 overrides:
   "handlebars@<4.7.10": 4.7.10
   "deepmerge-ts@<8.0.0": 8.0.2
-  "minimatch@>=7.0.0 <11.0.1": 11.0.9
-  # cross-spawn (GHSA-ghv9-86vm-4v8m, via eslint) and ws (GHSA-37g9-w4hg-h9qr, via convex, which pins 8.21.0) are dev and CI only; remove each when the lockfile has no version below the fix.
-  "cross-spawn@<7.1.0": ^7.1.0
+  "minimatch@>=7.0.0 <11.0.10": ^11.0.10
+  # cross-spawn (GHSA-ghv9-86vm-4v8m, GHSA-w3gc-668g-rf8f, via eslint) and ws (GHSA-37g9-w4hg-h9qr, via convex, which pins 8.21.0) are dev and CI only; remove each when the lockfile has no version below the fix.
+  "cross-spawn@<7.1.1": ^7.1.1
   "ws@>=8.0.0 <8.23.0": ^8.23.0
