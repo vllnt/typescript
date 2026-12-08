@@ -17,7 +17,9 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   compilers,
   installPackedConsumer,
-  loadJson,
+  loadPackageJson,
+  loadTsconfig,
+  parseJson,
   presets,
   root,
   run,
@@ -47,8 +49,11 @@ import {
  * @property {string[]} [include] defaults to `["src"]`
  */
 
-const packageJson = loadJson(join(root, "package.json"));
-const shortName = packageJson.name.split("/")[1];
+const packageJson =
+  /** @type {Required<import("../scripts/test-utils.mjs").PackageJson> & { devDependencies: Record<"@types/node" | "@types/react" | "@typescript/native" | "typescript", string> }} */ (
+    loadPackageJson(join(root, "package.json"))
+  );
+const shortName = packageJson.name.split("/")[1] ?? "";
 const readme = readFileSync(join(root, "README.md"), "utf8");
 const llms = readFileSync(join(root, "llms.txt"), "utf8");
 const readmeBlocks = codeBlocks(readme);
@@ -100,83 +105,83 @@ const code = (ts6, ts7 = ts6) => ({ ts6, ts7 });
 /** @type {ErrorCase[]} */
 const errorCases = [
   {
-    name: "extends without .json",
     code: code("TS6053"),
-    preset: "nodejs",
-    extends: "@vllnt/typescript/nodejs",
     compilerOptions: { noEmit: true },
+    extends: "@vllnt/typescript/nodejs",
     files: { "src/index.ts": "export const value = 1;\n" },
+    name: "extends without .json",
+    preset: "nodejs",
   },
   {
-    name: "Node.js globals without types",
     code: code("TS2591"),
-    preset: "nodejs",
     compilerOptions: { noEmit: true },
     files: { "src/index.ts": "export const directory = process.cwd();\n" },
+    name: "Node.js globals without types",
+    preset: "nodejs",
   },
   {
-    name: "emitting without rootDir",
     code: code("TS5011"),
-    preset: "nodejs",
     compilerOptions: { outDir: "dist" },
     files: { "src/index.ts": "export const value = 1;\n" },
+    name: "emitting without rootDir",
+    preset: "nodejs",
   },
   {
-    name: "extensionless relative import in ESM",
     code: code("TS2835"),
-    preset: "nodejs",
-    esm: true,
     compilerOptions: { noEmit: true },
+    esm: true,
     files: {
       "src/index.ts": 'export { value } from "./value";\n',
       "src/value.ts": "export const value = 1;\n",
     },
+    name: "extensionless relative import in ESM",
+    preset: "nodejs",
   },
   // README: these apply to both NodeNext presets.
   ...["nodejs", "node-library"].flatMap((preset) => [
     {
-      name: `module overridden under NodeNext in ${preset}`,
       code: code("TS5110"),
-      preset,
       compilerOptions: { module: "ESNext", noEmit: true },
       files: { "src/index.ts": "export const value = 1;\n" },
+      name: `module overridden under NodeNext in ${preset}`,
+      preset,
     },
     ...[code("TS5109"), code("TS5095")].map((expected) => ({
-      name: `moduleResolution overridden under NodeNext in ${preset} (${expected.ts7})`,
       code: expected,
-      preset,
       compilerOptions: { moduleResolution: "Bundler", noEmit: true },
       files: { "src/index.ts": "export const value = 1;\n" },
+      name: `moduleResolution overridden under NodeNext in ${preset} (${expected.ts7})`,
+      preset,
     })),
   ]),
   {
-    name: "top-level await in CommonJS",
     code: code("TS1309"),
-    preset: "nodejs",
     compilerOptions: { noEmit: true },
     files: { "src/index.ts": "await Promise.resolve();\nexport {};\n" },
+    name: "top-level await in CommonJS",
+    preset: "nodejs",
   },
   {
-    name: "file outside rootDir",
     code: code("TS6059"),
-    preset: "nodejs",
     compilerOptions: { outDir: "dist", rootDir: "src" },
-    include: ["src", "tests"],
     files: {
       "src/index.ts": "export const value = 1;\n",
       "tests/index.ts": "export const test = 1;\n",
     },
+    include: ["src", "tests"],
+    name: "file outside rootDir",
+    preset: "nodejs",
   },
   ...[
     { baseUrl: "." },
     { downlevelIteration: true },
     { outFile: "out.js" },
   ].map((option) => ({
-    name: `removed option ${JSON.stringify(option)}`,
     code: code("TS5101", "TS5102"),
-    preset: "base",
     compilerOptions: { ...option, noEmit: true },
     files: { "src/index.ts": "export const value = 1;\n" },
+    name: `removed option ${JSON.stringify(option)}`,
+    preset: "base",
   })),
   ...[
     { moduleResolution: "node" },
@@ -185,119 +190,119 @@ const errorCases = [
     { esModuleInterop: false },
     { allowSyntheticDefaultImports: false },
   ].map((option) => ({
-    name: `removed option ${JSON.stringify(option)}`,
     code: code("TS5107", "TS5108"),
-    preset: "base",
     compilerOptions: { ...option, noEmit: true },
     files: { "src/index.ts": "export const value = 1;\n" },
+    name: `removed option ${JSON.stringify(option)}`,
+    preset: "base",
   })),
   {
-    name: "strict off with exactOptionalPropertyTypes on",
     code: code("TS5052"),
-    preset: "base",
     compilerOptions: { noEmit: true, strict: false },
     files: { "src/index.ts": "export const value = 1;\n" },
+    name: "strict off with exactOptionalPropertyTypes on",
+    preset: "base",
   },
   {
-    name: "JSX without a jsx setting",
     code: code("TS17004"),
-    preset: "nodejs",
     compilerOptions: { noEmit: true },
     files: { "src/index.tsx": "export const element = <div />;\n" },
+    name: "JSX without a jsx setting",
+    preset: "nodejs",
   },
   {
-    name: "unresolved side-effect import",
     code: code("TS2882"),
-    preset: "react",
     compilerOptions: { noEmit: true },
     files: { "src/index.ts": 'import "./styles.css";\n' },
+    name: "unresolved side-effect import",
+    preset: "react",
   },
   {
-    name: "unchecked index access stored in a variable",
     code: code("TS18048"),
-    preset: "base",
     compilerOptions: { noEmit: true },
     files: {
       "src/index.ts":
         "const values: number[] = [];\nconst first = values[0];\nexport const text = first.toFixed();\n",
     },
+    name: "unchecked index access stored in a variable",
+    preset: "base",
   },
   {
-    name: "unchecked index access",
     code: code("TS2532"),
-    preset: "base",
     compilerOptions: { noEmit: true },
     files: {
       "src/index.ts":
         "const values: number[] = [];\nexport const text = values[0].toFixed();\n",
     },
+    name: "unchecked index access",
+    preset: "base",
   },
   {
-    name: "missing override",
     code: code("TS4114"),
-    preset: "base",
     compilerOptions: { noEmit: true },
     files: {
       "src/index.ts":
         "class Base {\n  run(): void {}\n}\nexport class Child extends Base {\n  run(): void {}\n}\n",
     },
+    name: "missing override",
+    preset: "base",
   },
   {
-    name: "implicit return",
     code: code("TS7030"),
-    preset: "base",
     compilerOptions: { noEmit: true },
     files: {
       "src/index.ts":
         "export function sign(value: number): number | undefined {\n  if (value > 0) {\n    return 1;\n  }\n}\n",
     },
+    name: "implicit return",
+    preset: "base",
   },
   {
-    name: "switch fallthrough",
     code: code("TS7029"),
-    preset: "base",
     compilerOptions: { noEmit: true },
     files: {
       "src/index.ts":
         'export function label(value: number): string {\n  let text = "";\n  switch (value) {\n    case 1:\n      text = "one";\n    case 2:\n      text += "two";\n      break;\n  }\n  return text;\n}\n',
     },
+    name: "switch fallthrough",
+    preset: "base",
   },
   ...[
     {
-      name: "explicit undefined in an object",
-      code: code("TS2375"),
       body: "export const options: Options = { name: undefined };\n",
+      code: code("TS2375"),
+      name: "explicit undefined in an object",
     },
     {
-      name: "explicit undefined in an argument",
-      code: code("TS2379"),
       body: "declare function use(options: Options): void;\nuse({ name: undefined });\n",
+      code: code("TS2379"),
+      name: "explicit undefined in an argument",
     },
     {
-      name: "explicit undefined in an assignment",
-      code: code("TS2412"),
       body: "export const options: Options = {};\noptions.name = undefined;\n",
+      code: code("TS2412"),
+      name: "explicit undefined in an assignment",
     },
-  ].map(({ name, code: expected, body }) => ({
-    name,
+  ].map(({ body, code: expected, name }) => ({
     code: expected,
-    preset: "base",
     compilerOptions: { noEmit: true },
     files: {
       "src/index.ts": `interface Options {\n  name?: string;\n}\n${body}`,
     },
+    name,
+    preset: "base",
   })),
 ];
 
 /** Exact output files of README examples that emit. @type {Record<string, string[]>} */
 const expectedOutputs = {
-  "Quick start": ["index.d.ts", "index.js", "index.js.map"],
   "Common tasks / Build an npm library": [
     "index.d.ts",
     "index.d.ts.map",
     "index.js",
     "index.js.map",
   ],
+  "Quick start": ["index.d.ts", "index.js", "index.js.map"],
 };
 /** @type {{ code: string, output: string }[]} */
 const diagnosticOutputs = [];
@@ -369,9 +374,9 @@ describe("README layout", () => {
       ({ section }) => section === "Quick start",
     );
     expect(quickStart.length).toBeGreaterThan(0);
-    for (const block of [install, ...quickStart]) {
+    [install, ...quickStart].forEach((block) => {
       expect(block?.endLine).toBeLessThanOrEqual(40);
-    }
+    });
   });
 
   test("has the exact Links section", () => {
@@ -388,19 +393,19 @@ describe("README layout", () => {
 
   test("documents every export in the API table and each preset's own options", () => {
     const api = sectionText(readme, "API");
-    for (const key of Object.keys(packageJson.exports)) {
+    Object.keys(packageJson.exports).forEach((key) => {
       expect(api).toContain(`| \`@vllnt/typescript/${key.slice(2)}\``);
-    }
-    for (const preset of presets) {
+    });
+    presets.forEach((preset) => {
       const block = readmeBlocks.find(
         ({ section, subsection }) =>
           section === "API" && subsection === `${preset}.json`,
       );
       expect(block, `### ${preset}.json`).toBeDefined();
-      expect(JSON.parse(block?.content ?? "")).toEqual(
-        loadJson(join(root, `${preset}.json`)).compilerOptions,
+      expect(parseJson(block?.content ?? "")).toEqual(
+        loadTsconfig(join(root, `${preset}.json`)).compilerOptions,
       );
-    }
+    });
   });
 
   test("lists exactly the diagnostics that tests reproduce", () => {
@@ -419,35 +424,36 @@ describe("README layout", () => {
 
 describe("shipped docs", () => {
   test("the packed files include README.md, llms.txt and CHANGELOG.md", () => {
-    expect(docFiles()).toEqual(
+    expect(documentFiles()).toEqual(
       expect.arrayContaining(["README.md", "llms.txt", "CHANGELOG.md"]),
     );
   });
 
   test("every code block has a language tag and no elided parts", () => {
-    for (const file of docFiles()) {
-      for (const block of codeBlocks(readFileSync(join(root, file), "utf8"))) {
+    documentFiles().forEach((file) => {
+      codeBlocks(readFileSync(join(root, file), "utf8")).forEach((block) => {
         expect(block.language, `${file}:${block.startLine}`).not.toBe("");
         expect(block.content, `${file}:${block.startLine}`).not.toMatch(
           /\.\.\.|…/,
         );
         if (block.language === "json") {
           expect(
-            () => JSON.parse(block.content),
+            () => parseJson(block.content),
             `${file}:${block.startLine}`,
           ).not.toThrow();
         }
-      }
-    }
+      });
+    });
   });
 
   test("every relative link and anchor resolves inside the package", () => {
+    /** @type {string[]} */
     const broken = [];
-    for (const file of docFiles()) {
+    documentFiles().forEach((file) => {
       const text = readFileSync(join(root, file), "utf8");
-      for (const [, target = ""] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      [...text.matchAll(/\]\(([^)\s]+)\)/g)].forEach(([, target = ""]) => {
         if (/^[a-z]+:/i.test(target)) {
-          continue;
+          return;
         }
         const [path = "", anchor] = target.split("#");
         const resolved = path === "" ? file : join(dirname(file), path);
@@ -461,8 +467,8 @@ describe("shipped docs", () => {
         ) {
           broken.push(`${file}: ${target} (no such heading)`);
         }
-      }
-    }
+      });
+    });
     expect(broken).toEqual([]);
   });
 
@@ -479,17 +485,17 @@ describe("shipped docs", () => {
     const retired = new RegExp(["vllnt", "ai"].join(String.raw`\.`), "i");
     const tracked = run("git", ["ls-files", "-z"]).split("\0").filter(Boolean);
     expect(tracked.length).toBeGreaterThan(0);
-    for (const file of new Set([...packedFiles, ...tracked])) {
+    new Set([...packedFiles, ...tracked]).forEach((file) => {
       expect(readFileSync(join(root, file), "utf8"), file).not.toMatch(retired);
-    }
+    });
   });
 });
 
 test("every exact output list names a README example", () => {
   const names = exampleGroups().map(({ name }) => name);
-  for (const name of Object.keys(expectedOutputs)) {
+  Object.keys(expectedOutputs).forEach((name) => {
     expect(names, name).toContain(name);
-  }
+  });
 });
 
 describe.each(compilers)("README examples with $label", (compiler) => {
@@ -497,10 +503,7 @@ describe.each(compilers)("README examples with $label", (compiler) => {
 
   test.each(groups)("$name", (group) => {
     const project = join(consumer, `${compiler.binary}-${slug(group.name)}`);
-    for (const [file, content] of Object.entries(group.files)) {
-      mkdirSync(dirname(join(project, file)), { recursive: true });
-      writeFileSync(join(project, file), content);
-    }
+    writeFiles(project, group.files);
     const tsconfig = join(project, "tsconfig.json");
     runCompiler(compiler, ["--project", tsconfig, "--showConfig"]);
     const expected = Object.entries(group.files).flatMap(([file, content]) =>
@@ -511,16 +514,17 @@ describe.each(compilers)("README examples with $label", (compiler) => {
         ),
     );
     expect(diagnosticLocations(compiler, tsconfig)).toEqual(expected);
-    const { outDir } = loadJson(tsconfig).compilerOptions ?? {};
-    if (outDir) {
-      const outputs = readdirSync(join(project, outDir)).sort();
+    const outputDirectory =
+      loadTsconfig(tsconfig).compilerOptions?.outputDirectory;
+    if (typeof outputDirectory === "string") {
+      const outputs = readdirSync(join(project, outputDirectory)).sort();
       expect(outputs).toEqual(
         expectedOutputs[group.name] ?? expect.arrayContaining(["index.js"]),
       );
       // NodeNext without "type": "module" writes CommonJS.
-      expect(readFileSync(join(project, outDir, "index.js"), "utf8")).toContain(
-        "exports.",
-      );
+      expect(
+        readFileSync(join(project, outputDirectory, "index.js"), "utf8"),
+      ).toContain("exports.");
     }
   });
 });
@@ -530,11 +534,16 @@ test("the TypeScript 6 side-by-side example pins this major and both compilers",
     ({ caption, section }) =>
       section === "Common tasks" && caption === "package.json",
   );
-  const { devDependencies } = JSON.parse(block?.content ?? "{}");
+  const { devDependencies } =
+    /** @type {{ devDependencies?: Record<string, string> }} */ (
+      parseJson(block?.content ?? "{}")
+    );
+  const native = packageJson.devDependencies["@typescript/native"];
+  const { typescript } = packageJson.devDependencies;
   expect(devDependencies).toEqual({
-    "@typescript/native": `npm:typescript@^${packageJson.devDependencies["@typescript/native"].split("@")[1]}`,
-    "@vllnt/typescript": `^${packageJson.version.split(".")[0]}.0.0`,
-    typescript: `npm:@typescript/typescript6@^${packageJson.devDependencies.typescript.split("@")[2]}`,
+    "@typescript/native": `npm:typescript@^${native.split("@")[1] ?? ""}`,
+    "@vllnt/typescript": `^${packageJson.version.split(".")[0] ?? ""}.0.0`,
+    typescript: `npm:@typescript/typescript6@^${typescript.split("@")[2] ?? ""}`,
   });
 });
 
@@ -544,10 +553,7 @@ describe.each(compilers)("documented diagnostics with $label", (compiler) => {
       consumer,
       `${compiler.binary}-error-${slug(errorCase.name)}`,
     );
-    for (const [file, content] of Object.entries(errorCase.files)) {
-      mkdirSync(dirname(join(project, file)), { recursive: true });
-      writeFileSync(join(project, file), content);
-    }
+    writeFiles(project, errorCase.files);
     if (errorCase.esm) {
       writeFileSync(join(project, "package.json"), '{"type":"module"}');
     }
@@ -575,18 +581,21 @@ describe("Errors and fixes messages", () => {
       .filter((line) => /^\| TS\d/.test(line))
       .map((line) => line.replaceAll("\\|", "\u0000").split("|"));
     expect(rows.length).toBeGreaterThan(0);
-    for (const [, codes = "", messages = ""] of rows) {
+    rows.forEach(([, codes = "", messages = ""]) => {
       const rowCodes = [...codes.matchAll(/TS\d+/g)].map(([match]) => match);
-      for (const message of messages.replaceAll("\u0000", "|").split(" / ")) {
-        expect(
-          diagnosticOutputs.some(
-            ({ code: printed, output }) =>
-              rowCodes.includes(printed) && output.includes(message.trim()),
-          ),
-          `${rowCodes.join("/")}: ${message.trim()}`,
-        ).toBe(true);
-      }
-    }
+      messages
+        .replaceAll("\u0000", "|")
+        .split(" / ")
+        .forEach((message) => {
+          expect(
+            diagnosticOutputs.some(
+              ({ code: printed, output }) =>
+                rowCodes.includes(printed) && output.includes(message.trim()),
+            ),
+            `${rowCodes.join("/")}: ${message.trim()}`,
+          ).toBe(true);
+        });
+    });
   });
 });
 
@@ -601,39 +610,51 @@ function codeBlocks(text) {
   const blocks = [];
   let section = "";
   let subsection = "";
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index] ?? "";
+  /** @type {{ caption: string | undefined, content: string[], language: string, startLine: number } | undefined} */
+  let open;
+  /** @param {number} endLine */
+  const close = (endLine) => {
+    if (open) {
+      const { content, ...rest } = open;
+      blocks.push({
+        ...rest,
+        content: content.join("\n"),
+        endLine,
+        section,
+        subsection,
+      });
+    }
+    open = undefined;
+  };
+  lines.forEach((line, index) => {
+    if (open) {
+      if (line.startsWith("```")) {
+        close(index + 1);
+      } else {
+        open.content.push(line);
+      }
+      return;
+    }
     if (line.startsWith("## ")) {
       section = line.slice(3);
       subsection = "";
     } else if (line.startsWith("### ")) {
       subsection = line.slice(4);
     }
-    if (!line.startsWith("```")) {
-      continue;
+    if (line.startsWith("```")) {
+      const previous = lines
+        .slice(0, index)
+        .findLast((candidate) => candidate.trim() !== "");
+      open = {
+        caption: previous?.match(/`([^`]+)`:\s*$/)?.[1],
+        content: [],
+        language: line.slice(3).trim(),
+        startLine: index + 1,
+      };
     }
-    const startLine = index + 1;
-    let previous = index - 1;
-    while (previous >= 0 && lines[previous]?.trim() === "") {
-      previous--;
-    }
-    const caption = lines[previous]?.match(/`([^`]+)`:\s*$/)?.[1];
-    const content = [];
-    index++;
-    while (index < lines.length && !lines[index]?.startsWith("```")) {
-      content.push(lines[index]);
-      index++;
-    }
-    blocks.push({
-      caption,
-      content: content.join("\n"),
-      endLine: index + 1,
-      language: line.slice(3).trim(),
-      section,
-      startLine,
-      subsection,
-    });
-  }
+  });
+  // An unclosed block runs to the end of the text.
+  close(lines.length + 1);
   return blocks;
 }
 
@@ -646,12 +667,12 @@ function codeBlocks(text) {
 function exampleGroups() {
   /** @type {Map<string, Record<string, string>>} */
   const groups = new Map();
-  for (const block of readmeBlocks) {
+  readmeBlocks.forEach((block) => {
     if (
       block.section === "API" ||
       !["json", "ts", "tsx"].includes(block.language)
     ) {
-      continue;
+      return;
     }
     const name = [block.section, block.subsection].filter(Boolean).join(" / ");
     const file =
@@ -660,13 +681,12 @@ function exampleGroups() {
     const group = groups.get(name) ?? {};
     group[file] = `${block.content}\n`;
     groups.set(name, group);
-  }
+  });
   return [...groups]
     .filter(([, files]) =>
       Object.keys(files).some((file) => file !== "package.json"),
     )
     .map(([name, files]) => ({
-      name,
       files: {
         ...(Object.keys(files).some((file) => /\.tsx?$/.test(file))
           ? {}
@@ -682,7 +702,20 @@ function exampleGroups() {
             }),
         ...files,
       },
+      name,
     }));
+}
+
+/**
+ * Writes each `{ path: content }` file under `project`, creating folders.
+ * @param {string} project
+ * @param {Record<string, string>} files
+ */
+function writeFiles(project, files) {
+  Object.entries(files).forEach(([file, content]) => {
+    mkdirSync(dirname(join(project, file)), { recursive: true });
+    writeFileSync(join(project, file), content);
+  });
 }
 
 /** @param {string} text @param {number} level */
@@ -732,7 +765,7 @@ function slug(heading) {
 }
 
 /** Shipped Markdown and text documents. */
-function docFiles() {
+function documentFiles() {
   return packedFiles.filter((file) => /\.(md|txt)$/i.test(file));
 }
 
@@ -760,10 +793,10 @@ function diagnosticLocations(compiler, tsconfig) {
   const output = compilerOutput(compiler, tsconfig);
   const located = [
     ...output.matchAll(/^(\S+?)\((\d+),\d+\): error TS\d+/gm),
-  ].map(([, file = "", line]) => `${file.replaceAll("\\", "/")}:${line}`);
+  ].map(([, file = "", line = ""]) => `${file.replaceAll("\\", "/")}:${line}`);
   // Also keep diagnostics without a file location, such as TS6059.
   const unlocated = [...output.matchAll(/^error (TS\d+)/gm)].map(
-    ([, code]) => `tsconfig:${code}`,
+    ([, code = ""]) => `tsconfig:${code}`,
   );
   if (output !== "" && located.length + unlocated.length === 0) {
     throw new Error(output);

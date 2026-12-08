@@ -2,8 +2,6 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    // Shared dev hosts: keep test parallelism low.
-    maxWorkers: 2,
     coverage: {
       include: ["scripts/**/*.mjs"],
       provider: "v8",
@@ -15,6 +13,8 @@ export default defineConfig({
         statements: 100,
       },
     },
+    // Shared dev hosts: keep test parallelism low.
+    maxWorkers: 2,
     testTimeout: 120_000,
   },
 });

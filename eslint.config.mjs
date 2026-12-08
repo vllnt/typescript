@@ -1,38 +1,17 @@
+import ignores from "@vllnt/eslint-config/ignores";
 import nodejs from "@vllnt/eslint-config/nodejs";
 
 export default [
+  ...ignores,
   {
     ignores: [
-      "coverage/**",
-      "node_modules/**",
-      "tests/fixtures/**",
+      // Compiler inputs that break a flag on purpose (a switch fallthrough, for
+      // example); no tsconfig covers them. The other fixtures are linted.
+      "tests/fixtures/flags/**",
       "tests/integration/nextjs/next-env.d.ts",
       "tests/integration/**/.next/**",
       "tests/integration/**/dist/**",
     ],
   },
   ...nodejs,
-  {
-    files: ["scripts/**/*.mjs", "tests/**/*.mjs", "*.config.mjs"],
-    rules: {
-      "@typescript-eslint/naming-convention": "off",
-      "@typescript-eslint/no-unsafe-argument": "off",
-      "@typescript-eslint/no-unsafe-assignment": "off",
-      "@typescript-eslint/no-unsafe-call": "off",
-      "@typescript-eslint/no-unsafe-member-access": "off",
-      "@typescript-eslint/no-unsafe-return": "off",
-      "@typescript-eslint/restrict-template-expressions": "off",
-      "functional/no-loop-statements": "off",
-      "max-lines-per-function": "off",
-      "perfectionist/sort-objects": "off",
-      "unicorn/prevent-abbreviations": "off",
-    },
-  },
-  {
-    files: ["tests/integration/nextjs/**/*"],
-    rules: {
-      "@typescript-eslint/naming-convention": "off",
-      "unicorn/prevent-abbreviations": "off",
-    },
-  },
 ];
