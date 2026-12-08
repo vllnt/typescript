@@ -16,6 +16,31 @@ const require = createRequire(import.meta.url);
  */
 
 /**
+ * The package.json fields the tests read.
+ * @typedef {object} PackageJson
+ * @property {unknown} [author]
+ * @property {Record<string, string>} [bin]
+ * @property {unknown} [bugs]
+ * @property {string} [description]
+ * @property {Record<string, string>} [devDependencies]
+ * @property {Record<string, string>} [exports]
+ * @property {string[]} [files]
+ * @property {unknown} [funding]
+ * @property {string} [homepage]
+ * @property {string[]} [keywords]
+ * @property {string} [name]
+ * @property {string} [packageManager]
+ * @property {string} [version]
+ */
+
+/**
+ * The tsconfig fields the tests read.
+ * @typedef {object} Tsconfig
+ * @property {Record<string, unknown>} [compilerOptions]
+ * @property {string} [extends]
+ */
+
+/**
  * @typedef {object} RunOptions
  * @property {string} [cwd]
  * @property {number} [timeout]
@@ -41,27 +66,49 @@ export const compilers = [
 ];
 
 /**
- * @param {string} path
- * @returns {any}
+ * `JSON.parse` typed as `unknown`, so each caller states the shape it reads.
+ * @param {string} text
+ * @returns {unknown}
  */
-export function loadJson(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
+export function parseJson(text) {
+  /** @type {unknown} */
+  const value = JSON.parse(text);
+  return value;
+}
+
+/**
+ * @param {string} path
+ * @returns {PackageJson}
+ */
+export function loadPackageJson(path) {
+  return /** @type {PackageJson} */ (parseJson(readFileSync(path, "utf8")));
+}
+
+/**
+ * @param {string} path
+ * @returns {Tsconfig}
+ */
+export function loadTsconfig(path) {
+  return /** @type {Tsconfig} */ (parseJson(readFileSync(path, "utf8")));
 }
 
 /** @param {Compiler} compiler */
 export function compilerPath(compiler) {
   const packagePath = require.resolve(`${compiler.packageName}/package.json`);
-  const packageJson = loadJson(packagePath);
-  return join(dirname(packagePath), packageJson.bin[compiler.binary]);
+  const binary = loadPackageJson(packagePath).bin?.[compiler.binary];
+  if (binary === undefined) {
+    throw new Error(`${compiler.packageName} has no ${compiler.binary} binary`);
+  }
+  return join(dirname(packagePath), binary);
 }
 
 /**
  * @param {string} command
- * @param {string[]} args
+ * @param {string[]} commandArguments
  * @param {RunOptions} [options]
  */
-export function run(command, args, options = {}) {
-  const result = spawnSync(command, args, {
+export function run(command, commandArguments, options = {}) {
+  const result = spawnSync(command, commandArguments, {
     cwd: options.cwd ?? root,
     encoding: "utf8",
     timeout: options.timeout ?? 60_000,
@@ -72,7 +119,7 @@ export function run(command, args, options = {}) {
   }
   if (result.status !== 0) {
     throw new Error(
-      `${command} ${args.join(" ")} failed with status ${result.status}:\n${result.stdout}${result.stderr}`,
+      `${command} ${commandArguments.join(" ")} failed with status ${String(result.status)}:\n${result.stdout}${result.stderr}`,
     );
   }
 
@@ -81,11 +128,15 @@ export function run(command, args, options = {}) {
 
 /**
  * @param {Compiler} compiler
- * @param {string[]} args
+ * @param {string[]} compilerArguments
  * @param {RunOptions} [options]
  */
-export function runCompiler(compiler, args, options) {
-  return run(process.execPath, [compilerPath(compiler), ...args], options);
+export function runCompiler(compiler, compilerArguments, options) {
+  return run(
+    process.execPath,
+    [compilerPath(compiler), ...compilerArguments],
+    options,
+  );
 }
 
 /**
@@ -96,8 +147,8 @@ export function runCompiler(compiler, args, options) {
  * @returns {{ consumer: string, files: string[] }}
  */
 export function installPackedConsumer(directory, devDependencies = {}) {
-  const pack = JSON.parse(
-    run("pnpm", ["pack", "--json", "--pack-destination", directory]),
+  const pack = /** @type {{ filename: string, files: { path: string }[] }} */ (
+    parseJson(run("pnpm", ["pack", "--json", "--pack-destination", directory]))
   );
   const consumer = join(directory, "consumer");
   mkdirSync(consumer);
@@ -113,7 +164,8 @@ export function installPackedConsumer(directory, devDependencies = {}) {
         "@vllnt/typescript": `file:${pack.filename}`,
         ...devDependencies,
       },
-      packageManager: loadJson(join(root, "package.json")).packageManager,
+      packageManager: loadPackageJson(join(root, "package.json"))
+        .packageManager,
       private: true,
     }),
   );
@@ -122,8 +174,5 @@ export function installPackedConsumer(directory, devDependencies = {}) {
     ["install", "--ignore-scripts", "--config.auto-install-peers=false"],
     { cwd: consumer, timeout: 180_000 },
   );
-  return {
-    consumer,
-    files: pack.files.map((/** @type {{ path: string }} */ { path }) => path),
-  };
+  return { consumer, files: pack.files.map(({ path }) => path) };
 }

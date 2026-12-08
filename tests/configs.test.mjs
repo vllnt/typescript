@@ -15,10 +15,13 @@ import process from "node:process";
 import { describe, expect, test } from "vitest";
 
 import {
+  compilerPath,
   compilers,
   fixtures,
   installPackedConsumer,
-  loadJson,
+  loadPackageJson,
+  loadTsconfig,
+  parseJson,
   presets,
   root,
   run,
@@ -27,10 +30,11 @@ import {
 
 /** @typedef {import("../scripts/test-utils.mjs").Compiler} Compiler */
 
-const packageJson = loadJson(join(root, "package.json"));
+const packageJson = loadPackageJson(join(root, "package.json"));
 // Presets set noEmit directly rather than inheriting it, so the raw file is enough.
 const emittingPresets = presets.filter(
-  (preset) => !loadJson(join(root, `${preset}.json`)).compilerOptions.noEmit,
+  (preset) =>
+    !loadTsconfig(join(root, `${preset}.json`)).compilerOptions?.noEmit,
 );
 // Each flag the base preset turns on, with the fixture that breaks that flag
 // and the diagnostic the fixture must raise.
@@ -71,16 +75,16 @@ const expectedPackageFiles = [
 
 describe("public presets", () => {
   test("are valid, published, and derived from the base preset", () => {
-    for (const preset of presets) {
+    presets.forEach((preset) => {
       const filename = `${preset}.json`;
-      const config = loadJson(join(root, filename));
+      const config = loadTsconfig(join(root, filename));
       expect(config.compilerOptions).toBeTypeOf("object");
       expect(packageJson.files).toContain(filename);
-      expect(packageJson.exports[`./${filename}`]).toBe(`./${filename}`);
+      expect(packageJson.exports?.[`./${filename}`]).toBe(`./${filename}`);
       if (preset !== "base") {
         expect(config.extends).toBe("./base.json");
       }
-    }
+    });
   });
 
   test("preserve the documented effective compiler options", () => {
@@ -105,19 +109,23 @@ describe("public presets", () => {
       Object.keys(strictFlags).map((flag) => [flag, true]),
     );
 
-    for (const compiler of compilers) {
-      for (const preset of presets) {
+    compilers.forEach((compiler) => {
+      presets.forEach((preset) => {
         const output = runCompiler(compiler, [
           "--project",
           join(fixtures, preset, "tsconfig.json"),
           "--showConfig",
         ]);
-        expect(loadJsonFromOutput(output).compilerOptions).toMatchObject({
+        expect(
+          /** @type {import("../scripts/test-utils.mjs").Tsconfig} */ (
+            parseJson(output)
+          ).compilerOptions,
+        ).toMatchObject({
           ...inheritedFlags,
           ...expected[preset],
         });
-      }
-    }
+      });
+    });
   });
 });
 
@@ -133,7 +141,7 @@ describe.each(compilers)("$label", (compiler) => {
       join(tmpdir(), "vllnt-ts-build-info-"),
     );
     try {
-      for (const preset of presets) {
+      presets.forEach((preset) => {
         runCompiler(compiler, [
           "--project",
           join(fixtures, preset, "tsconfig.json"),
@@ -142,7 +150,7 @@ describe.each(compilers)("$label", (compiler) => {
           "--tsBuildInfoFile",
           join(buildInfoDirectory, `${preset}.tsbuildinfo`),
         ]);
-      }
+      });
     } finally {
       rmSync(buildInfoDirectory, { force: true, recursive: true });
     }
@@ -195,11 +203,11 @@ describe.each(compilers)("$label", (compiler) => {
     expect([...withoutFlags.keys()].sort()).toEqual(
       [...withFlags.keys()].sort(),
     );
-    for (const [file, content] of withFlags) {
+    withFlags.forEach((content, file) => {
       if (file !== declarations) {
         expect(withoutFlags.get(file), file).toBe(content);
       }
-    }
+    });
     expect(withFlags.get(declarations)).toContain("count?: number;");
     expect(withoutFlags.get(declarations)).toContain(
       "count?: number | undefined;",
@@ -307,7 +315,7 @@ test("the package tarball has an exact public surface and resolves every preset"
       ),
     ).toBe(packageJson.version);
 
-    for (const preset of presets) {
+    presets.forEach((preset) => {
       const project = join(consumer, preset);
       mkdirSync(project);
       writeFileSync(join(project, "index.ts"), "export const value = 1\n");
@@ -322,7 +330,7 @@ test("the package tarball has an exact public surface and resolves every preset"
       runCompiler(compilers[1], ["--project", join(project, "tsconfig.json")], {
         cwd: consumer,
       });
-    }
+    });
   } finally {
     rmSync(temporaryRoot, { force: true, recursive: true });
   }
@@ -333,12 +341,10 @@ test("command failures retain actionable diagnostics", () => {
     run(process.execPath, ["--definitely-not-a-node-option"]),
   ).toThrow(/failed with status/);
   expect(() => run("vllnt-command-that-does-not-exist", [])).toThrow();
+  expect(() =>
+    compilerPath({ ...compilers[0], binary: "vllnt-missing-binary" }),
+  ).toThrow("typescript has no vllnt-missing-binary binary");
 });
-
-/** @param {string} output */
-function loadJsonFromOutput(output) {
-  return JSON.parse(output);
-}
 
 // What `require.resolve(specifier)` returns in a Node.js process run in `directory`.
 /** @param {string} directory @param {string} specifier */
@@ -419,11 +425,11 @@ function typeCheckFlagFixtures(compiler, preset, extraArguments = []) {
 // rethrown so it cannot pass as "no errors".
 /**
  * @param {Compiler} compiler
- * @param {string[]} args
+ * @param {string[]} compilerArguments
  */
-function diagnosticsOf(compiler, args) {
+function diagnosticsOf(compiler, compilerArguments) {
   try {
-    runCompiler(compiler, [...args, "--pretty", "false"]);
+    runCompiler(compiler, [...compilerArguments, "--pretty", "false"]);
     return [];
   } catch (error) {
     if (!(error instanceof Error)) {
@@ -431,7 +437,7 @@ function diagnosticsOf(compiler, args) {
     }
     const diagnostics = [
       ...error.message.matchAll(/([^/\\]+)\(\d+,\d+\): error (TS\d+):/g),
-    ].map(([, file, code]) => `${file} ${code}`);
+    ].map(([, file = "", code = ""]) => `${file} ${code}`);
     if (diagnostics.length === 0) {
       throw error;
     }
