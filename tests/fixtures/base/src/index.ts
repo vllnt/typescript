@@ -1,4 +1,4 @@
-const greeting: string = "hello";
+const greeting = "hello";
 const values: string[] = [];
 
 // This must remain an error while noUncheckedIndexedAccess is inherited.
